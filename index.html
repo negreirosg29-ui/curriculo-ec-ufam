@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Currículo Interativo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C1220">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Currículo UFAM">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* ---------- Paletas (idênticas a Theme.kt) ---------- */
+:root, :root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#12192B; --header:#0C1220; --card:#1A2340; --cardHdr:#0F1828;
+  --gold:#F5A623; --onGold:#0C1220; --locked:#5E7899; --avail:#4ECCA3; --done:#A8D8FF;
+  --focus:#C0A0FF; --direct:#FF6B6B; --indir:#FFD166; --depD:#00D2D3; --depI:#54A0FF;
+  --text:#D0E4F8; --muted:#7090B0; --line:#1E3050;
+  --strip:#0C1220;
+}
+:root[data-theme="light"]{
+  color-scheme: light;
+  --bg:#FFFFFF; --header:#F1F4F9; --card:#F4F6FB; --cardHdr:#E6ECF5;
+  --gold:#B86E00; --onGold:#FFFFFF; --locked:#7C8AA0; --avail:#008A5E; --done:#1565C0;
+  --focus:#6A3FD0; --direct:#D32F2F; --indir:#B57600; --depD:#00788A; --depI:#1E5FD6;
+  --text:#14233B; --muted:#55667E; --line:#D3DBE8;
+  --strip:#0C1220; /* faixa do relógio/bateria no iOS (texto branco) */
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:Roboto,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  font-size:16px;line-height:24px;letter-spacing:.5px;color:var(--text);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+#content{flex:1;min-height:0;position:relative;overflow:hidden}
+.col{height:100%;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.press{cursor:pointer;transition:opacity .08s}
+.press:active{opacity:.72}
+.card:active:not(:has(.tog:active)){opacity:.8}
+
+/* ---------- Top bar ---------- */
+.topbar{
+  display:flex;align-items:center;background:var(--header);
+  padding:calc(8px + env(safe-area-inset-top,0px)) 6px 8px 14px;
+  background-image:linear-gradient(var(--strip),var(--strip));
+  background-repeat:no-repeat;background-size:100% env(safe-area-inset-top,0px);
+}
+.badge{background:var(--gold);color:var(--onGold);border-radius:4px;padding:3px 6px;
+  font-size:10px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.tt{flex:1;min-width:0;padding-left:10px}
+.tt .a{font-size:16px;font-weight:700;color:var(--text)}
+.tt .b{font-size:11px;color:var(--muted)}
+.pct{color:var(--gold);font-size:15px;font-weight:800;padding-right:4px}
+.themebtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:var(--gold);font-size:22px;flex:none}
+
+/* ---------- Bottom nav ---------- */
+.nav{display:flex;background:var(--header);height:calc(80px + env(safe-area-inset-bottom,0px));
+  padding-bottom:env(safe-area-inset-bottom,0px)}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;padding-top:12px;color:var(--muted);cursor:pointer}
+.ni .pill{width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+  font-size:18px;transition:background .15s}
+.ni .lb{font-size:11px;line-height:16px;font-weight:500;margin-top:4px}
+.ni.on{color:var(--gold)}
+.ni.on .pill{background:var(--card)}
+.ni:active .pill{opacity:.7}
+
+/* ---------- Componentes (Components.kt) ---------- */
+.chiprow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:none}
+.chiprow::-webkit-scrollbar{display:none}
+.chiprow.lazy{padding:10px 12px}
+.chiprow.fixed{padding:10px 12px 0;overflow:visible}
+.chiprow.fixed2{padding:8px 12px 10px;overflow:visible}
+.chip{flex:none;white-space:pre;border-radius:20px;background:var(--card);border:1px solid var(--line);
+  color:var(--text);padding:9px 14px;font-size:13px;font-weight:600}
+.chip.on{background:var(--gold);border-color:var(--gold);color:var(--onGold)}
+.btn{border:0;font-family:inherit;cursor:pointer;border-radius:10px;font-size:13px;font-weight:700;
+  line-height:20px;letter-spacing:.1px;white-space:nowrap}
+.btn.gold{background:var(--gold);color:var(--onGold);min-height:40px;padding:8px 24px}
+.btn.outline{background:transparent;color:var(--gold);border:1.5px solid var(--gold);padding:10px 16px;
+  display:inline-flex;align-items:center;justify-content:center}
+.btn.block{display:flex;width:100%}
+.shdr{display:flex;align-items:center;background:var(--cardHdr);padding:10px 14px;flex:none}
+.shdr .l{flex:1;min-width:0}
+.shdr .t{color:var(--gold);font-size:15px;font-weight:700}
+.shdr .s{color:var(--muted);font-size:12px}
+.card{position:relative;display:flex;align-items:stretch;margin:4px 12px;border-radius:12px;overflow:hidden;
+  background:var(--card);cursor:pointer}
+.card::after{content:"";position:absolute;inset:0;border:1px solid var(--line);border-radius:12px;pointer-events:none}
+.stripe{width:4px;flex:none}
+.tog{width:54px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.circ{width:28px;height:28px;border-radius:50%;border:2px solid;display:flex;align-items:center;justify-content:center;
+  color:var(--bg);font-size:16px;font-weight:800}
+.ctext{flex:1;min-width:0;padding:10px 0;align-self:center}
+.cn{font-size:15px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ci{font-size:12px;color:var(--muted)}
+.cf{font-size:11px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chev{color:var(--muted);font-size:22px;padding-right:12px;align-self:center}
+.grp{color:var(--gold);font-size:13px;font-weight:700;padding:12px 0 2px 16px}
+.vazio{padding:32px;text-align:center;color:var(--muted);font-size:14px}
+.tf{margin:8px 12px;height:56px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;flex:none}
+.tf:focus-within{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.tf input{width:100%;height:100%;background:transparent;border:0;outline:0;color:var(--text);caret-color:var(--gold);
+  font:inherit;font-size:16px;line-height:24px;letter-spacing:.5px;padding:0 16px;
+  -webkit-user-select:text;user-select:text;border-radius:12px}
+.tf input::placeholder{color:var(--muted);opacity:1}
+
+/* ---------- Progresso / Ajustes ---------- */
+.page{padding:12px;display:flex;flex-direction:column;gap:12px}
+.cart{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;
+  display:flex;flex-direction:column;gap:8px}
+.cart>.ct{color:var(--gold);font-size:14px;font-weight:700}
+.big{color:var(--gold);font-size:34px;font-weight:800}
+.bar{width:100%;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%}
+.t14{font-size:14px}.t13{font-size:13px}.t12{font-size:12px}
+.mut{color:var(--muted)}
+.num{font-size:28px;font-weight:800;color:var(--avail)}
+.prow{display:flex;align-items:center}
+.prow .n{color:var(--gold);font-size:13px;font-weight:700;padding-right:10px}
+.prow .b{flex:1}
+.prow .c{color:var(--muted);font-size:12px;padding-left:10px}
+.leg{display:flex;align-items:center;gap:8px;font-size:13px}
+.leg i{width:12px;height:12px;border-radius:50%;flex:none}
+.aj .h{color:var(--done);font-size:13px;font-weight:700}
+.aj .p{color:var(--muted);font-size:13px}
+.row{display:flex;align-items:center}
+.row .g{flex:1;min-width:0}
+.link{color:var(--done);font-size:13px;text-decoration:underline;cursor:pointer;word-break:break-all;-webkit-user-select:text;user-select:text}
+/* Switch (Material 3) */
+.sw{width:52px;height:32px;border-radius:16px;position:relative;flex:none;cursor:pointer;
+  background:var(--card);border:2px solid var(--line);transition:background .15s,border-color .15s}
+.sw::after{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;margin-top:-8px;border-radius:50%;
+  background:var(--muted);transition:all .15s}
+.sw.on{background:var(--gold);border-color:var(--gold)}
+.sw.on::after{width:24px;height:24px;margin-top:-12px;left:22px;background:var(--onGold)}
+
+/* ---------- Bottom sheet (detalhes) ---------- */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);opacity:0;transition:opacity .22s;z-index:50}
+.scrim.on{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:100%;max-width:640px;
+  max-height:calc(100% - env(safe-area-inset-top,0px) - 28px);display:flex;flex-direction:column;
+  background:var(--header);color:var(--text);border-radius:28px 28px 0 0;z-index:51;
+  transform:translateY(100%);transition:transform .25s cubic-bezier(.2,0,0,1);will-change:transform}
+.sheet.on{transform:translateY(0)}
+.sheet.drag{transition:none}
+.hz{flex:none;padding:22px 0;display:flex;justify-content:center;touch-action:none;cursor:grab}
+.hz i{width:32px;height:4px;border-radius:2px;background:var(--muted);opacity:.4}
+.sbody{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:0 20px calc(28px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px}
+.sbody>*{flex:none}
+.s-nome{color:var(--focus);font-size:19px;font-weight:700}
+.s-meta{color:var(--muted);font-size:13px}
+.s-st{font-size:14px;font-weight:700}
+.s-act{padding:6px 0 4px}
+.s-act .btn{display:inline-flex;align-items:center;justify-content:center}
+.tit{padding-top:12px;font-size:14px;font-weight:700}
+.tit i{display:block;height:1px;margin-top:3px}
+.sub{padding-top:8px;font-size:11px;font-weight:700;text-transform:uppercase}
+.lt{padding:4px 0;font-size:14px}
+.lv{padding:4px 0;font-size:13px;color:var(--muted)}
+.ld{display:flex;align-items:flex-start;padding:8px 0;border-radius:8px;font-size:14px}
+.ld .ck{padding-right:10px;font-size:14px}
+
+/* ---------- Diálogos ---------- */
+.dscrim{position:fixed;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;
+  z-index:60;animation:fin .15s ease-out;padding:24px}
+@keyframes fin{from{opacity:0}to{opacity:1}}
+.dlg{background:var(--header);border-radius:28px;padding:24px;min-width:280px;width:max-content;
+  max-width:min(560px,100%);max-height:80%;display:flex;flex-direction:column;color:var(--text)}
+.dlg .dt{color:var(--gold);font-size:24px;line-height:32px;letter-spacing:0;padding-bottom:16px;flex:none}
+.dlg .dx{font-size:14px;line-height:20px;letter-spacing:.25px;overflow-y:auto;white-space:pre-wrap;min-height:0;
+  -webkit-user-select:text;user-select:text}
+.dlg .da{display:flex;justify-content:flex-end;gap:8px;padding-top:24px;flex:none}
+.tbtn{font-size:14px;line-height:20px;letter-spacing:.1px;font-weight:500;padding:10px 12px;border-radius:20px;cursor:pointer}
+.tbtn:active{opacity:.6}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top" class="topbar"></div>
+  <div id="content"></div>
+  <div id="nav" class="nav"></div>
+</div>
+<div id="sheetRoot"></div>
+<div id="dlgRoot"></div>
+
+<script>
+/* ======================================================================
+   DADOS — gerados automaticamente a partir de Data.kt (não editar à mão)
+   ====================================================================== */
+const OPT_MIN_CREDITOS = 20;
+const OPT_MIN_HORAS = 300;
+const PREREQ_PCT = {"FTC223": 0.8, "FTC067": 0.8, "FTC050": 0.7, "FTH052": 0.7, "FTC086": 0.6};
+const OBRIGATORIAS = [{"id": "IEM075", "nome": "Cálculo Diferencial e Integral I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 1}, {"id": "FTC053", "nome": "Introdução à Engenharia Civil", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 1}, {"id": "IEF025", "nome": "Física I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 1}, {"id": "IEF036", "nome": "Laboratório de Física I", "creditos": 1, "prereqs": [], "horas": 30, "periodo": 1}, {"id": "FTD115", "nome": "Desenho Técnico Básico", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 1}, {"id": "FTD116", "nome": "Geometria Descritiva Básica", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 1}, {"id": "IEM012", "nome": "Álgebra Linear I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 1}, {"id": "IEM021", "nome": "Cálculo II", "creditos": 6, "prereqs": ["IEM075"], "horas": 90, "periodo": 2}, {"id": "FAA011", "nome": "Introdução à Administração", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 2}, {"id": "IEF034", "nome": "Física II", "creditos": 4, "prereqs": ["IEF025", "IEF036"], "horas": 60, "periodo": 2}, {"id": "IEF037", "nome": "Laboratório de Física II", "creditos": 1, "prereqs": ["IEF036"], "horas": 30, "periodo": 2}, {"id": "FTC054", "nome": "Desenho de Projetos Assistido por Computador", "creditos": 2, "prereqs": ["FTD115", "FTD116"], "horas": 60, "periodo": 2}, {"id": "FTC037", "nome": "Mecânica", "creditos": 4, "prereqs": ["IEM012", "IEF025"], "horas": 60, "periodo": 2}, {"id": "TOP1", "nome": "Álgebra Linear II", "creditos": 4, "prereqs": ["IEM012"], "horas": 60, "periodo": 2}, {"id": "IEM141", "nome": "Equações Diferenciais e Ordinárias", "creditos": 4, "prereqs": ["IEM075"], "horas": 60, "periodo": 3}, {"id": "FTC043", "nome": "Metodologia Científica e Tecnológica", "creditos": 2, "prereqs": ["FTC053"], "horas": 30, "periodo": 3}, {"id": "IEF035", "nome": "Física III", "creditos": 4, "prereqs": ["IEF025"], "horas": 60, "periodo": 3}, {"id": "FTH003", "nome": "Fenômenos de Transporte", "creditos": 4, "prereqs": ["IEF034", "IEF037"], "horas": 60, "periodo": 3}, {"id": "FTT071", "nome": "Topografia", "creditos": 5, "prereqs": ["FTC054"], "horas": 90, "periodo": 3}, {"id": "FTC044", "nome": "Isostática", "creditos": 4, "prereqs": ["FTC037"], "horas": 60, "periodo": 3}, {"id": "FAE101", "nome": "Introdução à Economia A", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 3}, {"id": "IEE001", "nome": "Probabilidade e Estatística", "creditos": 4, "prereqs": ["IEM075"], "horas": 60, "periodo": 4}, {"id": "ICC901", "nome": "Introdução à Programação de Computadores", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 4}, {"id": "FTH034", "nome": "Fund. de Ciência do Ambiente e Sustentabilidade", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 4}, {"id": "FTH036", "nome": "Hidráulica", "creditos": 3, "prereqs": ["FTH003"], "horas": 60, "periodo": 4}, {"id": "FTC057", "nome": "Resistência dos Materiais I", "creditos": 4, "prereqs": ["FTC044"], "horas": 60, "periodo": 4}, {"id": "IEQ057", "nome": "Química Geral Fundamental", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 4}, {"id": "IEQ058", "nome": "Química Experimental", "creditos": 2, "prereqs": [], "horas": 60, "periodo": 4}, {"id": "FTT034", "nome": "Mecânica dos Solos I", "creditos": 3, "prereqs": ["FTC057"], "horas": 60, "periodo": 5}, {"id": "IEC082", "nome": "Cálculo Numérico", "creditos": 4, "prereqs": ["IEM075", "ICC901"], "horas": 60, "periodo": 5}, {"id": "FTE085", "nome": "Eletricidade Básica", "creditos": 4, "prereqs": ["IEF035"], "horas": 60, "periodo": 5}, {"id": "FTH046", "nome": "Hidrologia Básica", "creditos": 4, "prereqs": ["FTH036", "FTT071"], "horas": 60, "periodo": 5}, {"id": "FTT077", "nome": "Sistemas de Transportes", "creditos": 4, "prereqs": ["FAE101"], "horas": 60, "periodo": 5}, {"id": "FTC058", "nome": "Resistência dos Materiais II", "creditos": 4, "prereqs": ["FTC057"], "horas": 60, "periodo": 5}, {"id": "FTC118", "nome": "Materiais de Construção I", "creditos": 3, "prereqs": ["FTC057", "IEQ057", "IEQ058"], "horas": 60, "periodo": 5}, {"id": "FTT036", "nome": "Mecânica dos Solos II", "creditos": 3, "prereqs": ["FTT034", "FTC058"], "horas": 60, "periodo": 6}, {"id": "FTE086", "nome": "Instalações Elétricas Prediais", "creditos": 4, "prereqs": ["FTE085"], "horas": 60, "periodo": 6}, {"id": "FTH047", "nome": "Sistemas de Abastecimento de Água", "creditos": 4, "prereqs": ["FTH046"], "horas": 60, "periodo": 6}, {"id": "FTT040", "nome": "Engenharia Hidroviária", "creditos": 4, "prereqs": ["FTH046", "FTT077"], "horas": 60, "periodo": 6}, {"id": "FTT088", "nome": "Projeto Geométrico de Rodovias", "creditos": 4, "prereqs": ["FTT077", "FTT071"], "horas": 60, "periodo": 6}, {"id": "FTC061", "nome": "Teoria das Estruturas I", "creditos": 4, "prereqs": ["FTC058"], "horas": 60, "periodo": 6}, {"id": "FTC119", "nome": "Materiais de Construção II", "creditos": 3, "prereqs": ["FTC118"], "horas": 60, "periodo": 6}, {"id": "FTT024", "nome": "Fundações", "creditos": 3, "prereqs": ["FTT036"], "horas": 60, "periodo": 7}, {"id": "FTT037", "nome": "Construção de Rodovias", "creditos": 4, "prereqs": ["FTT088"], "horas": 60, "periodo": 7}, {"id": "FTH051", "nome": "Sistemas de Esgotamento Sanitário", "creditos": 2, "prereqs": ["FTH047"], "horas": 30, "periodo": 7}, {"id": "FTH049", "nome": "Sistemas Prediais de Água", "creditos": 4, "prereqs": ["FTH036", "FTC054"], "horas": 90, "periodo": 7}, {"id": "FTH072", "nome": "Drenagem Pluvial", "creditos": 2, "prereqs": ["FTH046"], "horas": 30, "periodo": 7}, {"id": "FTC062", "nome": "Estruturas de Concreto I", "creditos": 4, "prereqs": ["FTC061", "FTC118"], "horas": 60, "periodo": 7}, {"id": "FTC045", "nome": "Teoria das Estruturas II", "creditos": 4, "prereqs": ["FTC061"], "horas": 60, "periodo": 7}, {"id": "FTT039", "nome": "Pavimentos Flexíveis", "creditos": 3, "prereqs": ["FTT036"], "horas": 60, "periodo": 8}, {"id": "FTH052", "nome": "Fundamentos de Eng. de Segurança", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 8}, {"id": "FTC047", "nome": "Muros de Arrimo", "creditos": 2, "prereqs": ["FTT036"], "horas": 30, "periodo": 8}, {"id": "FTH054", "nome": "Resíduos Solidos", "creditos": 2, "prereqs": ["FTH034", "FTC119"], "horas": 30, "periodo": 8}, {"id": "FTC048", "nome": "Técnicas de Construção I", "creditos": 4, "prereqs": ["FTC062"], "horas": 60, "periodo": 8}, {"id": "FTC064", "nome": "Estruturas de Concreto II", "creditos": 4, "prereqs": ["FTC062"], "horas": 60, "periodo": 8}, {"id": "FTC065", "nome": "Estruturas Metálicas", "creditos": 4, "prereqs": ["FTC045", "FTC119"], "horas": 60, "periodo": 8}, {"id": "FTC067", "nome": "Projeto Final de Engenharia Civil I", "creditos": 3, "prereqs": ["FTC043"], "horas": 60, "periodo": 9}, {"id": "IHS026", "nome": "Sociologia do Trabalho e Ética", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 9}, {"id": "FTC049", "nome": "Técnicas de Construção II", "creditos": 4, "prereqs": ["FTC048"], "horas": 60, "periodo": 9}, {"id": "FTC050", "nome": "Profissão e Ética para Engenharia Civil", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 9}, {"id": "FTC123", "nome": "Estruturas de Madeira", "creditos": 4, "prereqs": ["FTC119", "FTC045"], "horas": 60, "periodo": 9}, {"id": "FTC068", "nome": "Projeto Final de Engenharia Civil II", "creditos": 5, "prereqs": ["FTC067"], "horas": 120, "periodo": 10}, {"id": "FTC223", "nome": "Estágio Supervisionado", "creditos": 6, "prereqs": [], "horas": 180, "periodo": 10}];
+const OPTATIVAS = [{"id": "IEG063", "nome": "Geologia Para Engenharia", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "IEG059", "nome": "Geologia Aplicada À Engenharia Civil", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC086", "nome": "Empreendedorismo Para Engenharia", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC076", "nome": "Pontes", "creditos": 4, "prereqs": ["FTC064"], "horas": 60, "periodo": 0}, {"id": "FTC077", "nome": "Introdução À Análise Matricial De Estruturas", "creditos": 4, "prereqs": ["FTC045"], "horas": 60, "periodo": 0}, {"id": "FTC078", "nome": "Dinâmica Das Estruturas", "creditos": 4, "prereqs": ["FTC045", "IEM141"], "horas": 60, "periodo": 0}, {"id": "FTC079", "nome": "Concreto Protendido", "creditos": 4, "prereqs": ["FTC064"], "horas": 60, "periodo": 0}, {"id": "FTC080", "nome": "Estruturas De Concreto III", "creditos": 4, "prereqs": ["FTC064"], "horas": 60, "periodo": 0}, {"id": "FTC059", "nome": "Patologias Das Construções", "creditos": 3, "prereqs": ["FTC062", "FTC119"], "horas": 60, "periodo": 0}, {"id": "FTD060", "nome": "Arquitetura E Urbanismo", "creditos": 6, "prereqs": ["FTC048"], "horas": 90, "periodo": 0}, {"id": "FTT058", "nome": "Pavimentos Rígidos", "creditos": 4, "prereqs": ["FTT039"], "horas": 60, "periodo": 0}, {"id": "FTT059", "nome": "Pavimentação Aeroportuária", "creditos": 4, "prereqs": ["FTT039"], "horas": 60, "periodo": 0}, {"id": "FTT046", "nome": "Transporte Hidroviário", "creditos": 4, "prereqs": ["FTT040"], "horas": 60, "periodo": 0}, {"id": "FTT047", "nome": "Planejamento E Projeto De Aeroportos", "creditos": 4, "prereqs": ["FTT077"], "horas": 60, "periodo": 0}, {"id": "FTT048", "nome": "Infraestrutura E Operação Portuária", "creditos": 4, "prereqs": ["FTT040"], "horas": 60, "periodo": 0}, {"id": "FTT049", "nome": "Engenharia E Gestão De Tráfego", "creditos": 4, "prereqs": ["FTT077"], "horas": 60, "periodo": 0}, {"id": "FTT050", "nome": "Gestão Da Mobilidade Urbana", "creditos": 4, "prereqs": ["FTT077"], "horas": 60, "periodo": 0}, {"id": "FTH055", "nome": "Tratamento De Esgoto Sanitário", "creditos": 4, "prereqs": ["FTH051"], "horas": 60, "periodo": 0}, {"id": "FTH056", "nome": "Tratamento E Disposição Final De Resíduos Sólidos", "creditos": 4, "prereqs": ["FTH054"], "horas": 60, "periodo": 0}, {"id": "FTH062", "nome": "Sistemas De Proteção Contra Incêndio", "creditos": 3, "prereqs": ["FTH049"], "horas": 60, "periodo": 0}, {"id": "FTH061", "nome": "Complementos De Hidrologia", "creditos": 4, "prereqs": ["FTH046"], "horas": 60, "periodo": 0}, {"id": "FTH063", "nome": "Tópicos Especiais Em Hidráulica I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTH064", "nome": "Tópicos Especiais Em Hidráulica II", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTH066", "nome": "Tópicos Especiais Em Hidráulica III", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTH067", "nome": "Tópicos Especiais Em Hidráulica IV", "creditos": 1, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTH057", "nome": "Tópicos Especiais Em Saneamento I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTH058", "nome": "Tópicos Especiais Em Saneamento II", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTH059", "nome": "Tópicos Especiais Em Saneamento III", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTH060", "nome": "Tópicos Especiais Em Saneamento IV", "creditos": 1, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTC069", "nome": "Tópicos Especiais Em Construção Civil I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC070", "nome": "Tópicos Especiais Em Construção Civil II", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC074", "nome": "Tópicos Especiais Em Construção Civil III", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTC075", "nome": "Tópicos Especiais Em Construção Civil IV", "creditos": 1, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTC081", "nome": "Tópicos Especiais Em Estruturas I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC083", "nome": "Tópicos Especiais Em Estruturas II", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC084", "nome": "Tópicos Especiais Em Estruturas III", "creditos": 2, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC085", "nome": "Tópicos Especiais Em Estruturas IV", "creditos": 1, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTT060", "nome": "Tópicos Especiais Em Geotecnia I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTT062", "nome": "Tópicos Especiais Em Geotecnia II", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTT064", "nome": "Tópicos Especiais Em Geotecnia III", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTT066", "nome": "Tópicos Especiais Em Geotecnia IV", "creditos": 1, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTT051", "nome": "Tópicos Especiais Em Transportes I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTT052", "nome": "Tópicos Especiais Em Transportes II", "creditos": 3, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTT054", "nome": "Tópicos Especiais Em Transportes III", "creditos": 2, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTT057", "nome": "Tópicos Especiais Em Transportes IV", "creditos": 1, "prereqs": [], "horas": 30, "periodo": 0}, {"id": "FTC006", "nome": "Tópicos Especiais I", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC007", "nome": "Tópicos Especiais II", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "FTC008", "nome": "Tópicos Especiais III", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "IHP123", "nome": "Lingua Brasileira De Sinais (Libras)", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}, {"id": "IHP164", "nome": "Português Instrumental", "creditos": 4, "prereqs": [], "horas": 60, "periodo": 0}];
+
+/* ======================================================================
+   MODELO (equivale a CurriculoViewModel.kt)
+   ====================================================================== */
+const VERSAO = "1.1.1";
+const PPC_URL = "https://proeg.ufam.edu.br/component/content/article/57-proeg/1226-ppc-do-curso-de-engenharia-civil.html";
+const todas = OBRIGATORIAS.concat(OPTATIVAS);
+const byId = {}; todas.forEach(d => byId[d.id] = d);
+const crTotal = OBRIGATORIAS.reduce((s, d) => s + d.creditos, 0);
+const horasTotal = OBRIGATORIAS.reduce((s, d) => s + d.horas, 0);
+
+const dependentesDiretos = {};
+todas.forEach(d => d.prereqs.forEach(p => (dependentesDiretos[p] = dependentesDiretos[p] || []).push(d.id)));
+
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k, v); } catch(e){} },
+};
+function lerConcluidas(){
+  try { const a = JSON.parse(store.get("concluidas") || "[]"); return new Set(Array.isArray(a) ? a : []); }
+  catch(e){ return new Set(); }
+}
+const S = {
+  concluidas: lerConcluidas(),
+  dark: store.get("dark") === null ? true : store.get("dark") === "true",
+  pendente: null,             // {disc, tipo:'DESMARCAR'|'COMPLETAR', nomes:[]}
+  tab: 0, sel: 1, busca: "", tipo: 0, paridade: 0,
+  detalheId: null, confirmarReset: false,
+};
+
+const soma = (l, f) => l.reduce((s, d) => s + d[f], 0);
+const feita = d => S.concluidas.has(d.id);
+const crConcluidos = () => soma(OBRIGATORIAS.filter(feita), "creditos");
+const horasObrigConcluidas = () => soma(OBRIGATORIAS.filter(feita), "horas");
+const crOptConcluidos = () => soma(OPTATIVAS.filter(feita), "creditos");
+const horasOptConcluidas = () => soma(OPTATIVAS.filter(feita), "horas");
+const disciplinasDoPeriodo = n => OBRIGATORIAS.filter(d => d.periodo === n);
+
+function pctNaoAtingido(d){
+  const pct = PREREQ_PCT[d.id] || 0;
+  return pct > 0 && crTotal > 0 && crConcluidos() / crTotal < pct;
+}
+function status(d){
+  if (feita(d)) return "DONE";
+  if (!d.prereqs.every(p => S.concluidas.has(p))) return "LOCKED";
+  if (pctNaoAtingido(d)) return "LOCKED";
+  return "AVAIL";
+}
+function faltas(d){
+  const l = d.prereqs.filter(p => !S.concluidas.has(p)).map(p => byId[p] ? byId[p].nome : p);
+  if (pctNaoAtingido(d)) l.push(Math.trunc((PREREQ_PCT[d.id] || 0) * 100) + "% dos créditos obrigatórios");
+  return l;
+}
+function profundidade(id, vizinhos){
+  const res = new Map();
+  let fronteira = [id], depth = 1;
+  while (fronteira.length){
+    const prox = [];
+    for (const cur of fronteira)
+      for (const p of vizinhos(cur))
+        if (p !== id && !res.has(p)){ res.set(p, depth); prox.push(p); }
+    fronteira = prox; depth++;
+  }
+  return res;
+}
+const prereqsDepth   = id => profundidade(id, c => byId[c] ? byId[c].prereqs : []);
+const dependentsDepth = id => profundidade(id, c => dependentesDiretos[c] || []);
+
+function salvar(novo){
+  S.concluidas = novo;
+  store.set("concluidas", JSON.stringify([...novo]));
+}
+function completarPrereqs(id, s){
+  for (const p of (byId[id] ? byId[id].prereqs : []))
+    if (!s.has(p)){ completarPrereqs(p, s); s.add(p); }
+}
+function desmarcarCascata(d){
+  const s = new Set(S.concluidas);
+  s.delete(d.id);
+  for (const k of dependentsDepth(d.id).keys()) s.delete(k);
+  salvar(s);
+}
+function concluir(d){
+  const s = new Set(S.concluidas);
+  completarPrereqs(d.id, s);
+  s.add(d.id);
+  salvar(s);
+}
+function onToggle(d){
+  if (feita(d)){
+    const deps = todas.filter(x => x.prereqs.includes(d.id) && S.concluidas.has(x.id)).map(x => x.nome);
+    if (deps.length) S.pendente = {disc: d, tipo: "DESMARCAR", nomes: deps};
+    else desmarcarCascata(d);
+  } else if (status(d) === "LOCKED"){
+    const sim = new Set(S.concluidas);
+    completarPrereqs(d.id, sim);
+    const novos = [...sim].filter(x => !S.concluidas.has(x)).map(x => byId[x] ? byId[x].nome : x);
+    if (novos.length) S.pendente = {disc: d, tipo: "COMPLETAR", nomes: novos};
+    else concluir(d);
+  } else concluir(d);
+}
+function confirmarPendente(){
+  const p = S.pendente; if (!p) return;
+  S.pendente = null;
+  if (p.tipo === "DESMARCAR") desmarcarCascata(p.disc); else concluir(p.disc);
+}
+function periodoCompleto(n){
+  const l = disciplinasDoPeriodo(n);
+  return l.length > 0 && l.every(feita);
+}
+function marcarPeriodo(n){
+  const discs = disciplinasDoPeriodo(n);
+  const s = new Set(S.concluidas);
+  if (periodoCompleto(n)){
+    for (const d of discs){ s.delete(d.id); for (const k of dependentsDepth(d.id).keys()) s.delete(k); }
+  } else {
+    for (const d of discs){ completarPrereqs(d.id, s); s.add(d.id); }
+  }
+  salvar(s);
+}
+function setDark(v){ S.dark = v; store.set("dark", String(v)); }
+function resetar(){ salvar(new Set()); }
+
+/* ======================================================================
+   UTILIDADES
+   ====================================================================== */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const semAcento = s => s.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;           // ordem de strings igual à do Kotlin
+const COR = {DONE: "var(--done)", AVAIL: "var(--avail)", LOCKED: "var(--locked)"};
+const f32 = Math.fround;
+const clamp01 = x => Math.min(1, Math.max(0, x));
+
+/* ======================================================================
+   COMPONENTES (Components.kt)
+   ====================================================================== */
+const chip = (texto, sel, attr) => `<div class="chip press${sel ? " on" : ""}" ${attr}>${esc(texto)}</div>`;
+const goldBtn = (t, attr) => `<button class="btn gold press" ${attr}>${esc(t)}</button>`;
+const outBtn = (t, attr, cls = "") => `<button class="btn outline press ${cls}" ${attr}>${esc(t)}</button>`;
+const bar = (frac, cor) => `<div class="bar"><i style="width:${clamp01(frac) * 100}%;background:${cor}"></i></div>`;
+const sectionHeader = (t, s, action = "") =>
+  `<div class="shdr"><div class="l"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div>${action}</div>`;
+
+function discCard(d){
+  const st = status(d), c = COR[st];
+  const f = st === "LOCKED" ? faltas(d) : [];
+  return `<div class="card press" role="button" data-open="${d.id}">
+    <div class="stripe" style="background:${c}"></div>
+    <div class="tog" role="checkbox" aria-checked="${st === "DONE"}" data-toggle="${d.id}">
+      <div class="circ" style="border-color:${c};background:${st === "DONE" ? c : "transparent"}">${st === "DONE" ? "✓" : ""}</div>
+    </div>
+    <div class="ctext">
+      <div class="cn" style="color:${c}">${esc(d.nome)}</div>
+      <div class="ci">${d.id} · ${d.creditos} cr · ${d.horas}h</div>
+      ${f.length ? `<div class="cf">Falta: ${esc(f.join(", "))}</div>` : ""}
+    </div>
+    <div class="chev">›</div>
+  </div>`;
+}
+
+/* ======================================================================
+   TELAS (Screens.kt)
+   ====================================================================== */
+function listaOptativas(){
+  const q = semAcento(S.busca.trim());
+  const lista = OPTATIVAS.filter(d => !q || semAcento(d.nome).includes(q) || d.id.toLowerCase().includes(q));
+  return lista.map(discCard).join("");
+}
+
+function periodosHTML(){
+  const ns = [1,2,3,4,5,6,7,8,9,10,0];
+  const chips = ns.map(n => {
+    const discs = n === 0 ? OPTATIVAS : disciplinasDoPeriodo(n);
+    const feitas = discs.filter(feita).length;
+    const rot = n === 0 ? "Optativas" : n + "ª fase";
+    return chip(`${rot}  ${feitas}/${discs.length}`, S.sel === n, `data-sel="${n}"`);
+  }).join("");
+  let corpo;
+  if (S.sel === 0){
+    const feitas = OPTATIVAS.filter(feita).length;
+    corpo = sectionHeader("Optativas", `${feitas}/${OPTATIVAS.length} concluídas · mín. ${OPT_MIN_CREDITOS} cr e ${OPT_MIN_HORAS}h`) +
+      `<div class="tf"><input id="busca" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Buscar optativa…" value="${esc(S.busca)}"></div>` +
+      `<div class="scroll" id="optlist" style="padding-bottom:16px">${listaOptativas()}</div>`;
+  } else {
+    const discs = disciplinasDoPeriodo(S.sel);
+    const feitas = discs.filter(feita).length;
+    const completo = periodoCompleto(S.sel);
+    const act = completo ? outBtn("Desmarcar todas", `data-marcar="${S.sel}"`) : goldBtn("Marcar todas", `data-marcar="${S.sel}"`);
+    corpo = sectionHeader(`${S.sel}ª fase`, `${feitas}/${discs.length} concluídas · ${soma(discs, "creditos")} cr`, act) +
+      `<div class="scroll" style="padding:6px 0 16px">${discs.map(discCard).join("")}</div>`;
+  }
+  return `<div class="col"><div class="chiprow lazy" id="chips">${chips}</div>${corpo}</div>`;
+}
+
+function disponiveisHTML(){
+  const obrigDisp = OBRIGATORIAS.filter(d => status(d) === "AVAIL");
+  const optDisp = OPTATIVAS.filter(d => status(d) === "AVAIL");
+  let h = `<div class="col"><div class="chiprow fixed">` +
+    chip(`Obrigatórias (${obrigDisp.length})`, S.tipo === 0, `data-tipo="0"`) +
+    chip(`Optativas (${optDisp.length})`, S.tipo === 1, `data-tipo="1"`) + `</div>`;
+  if (S.tipo === 0){
+    const imp = obrigDisp.filter(d => d.periodo % 2 === 1), par = obrigDisp.filter(d => d.periodo % 2 === 0);
+    h += `<div class="chiprow fixed2">` +
+      chip("Todos", S.paridade === 0, `data-par="0"`) +
+      chip(`Ímpares (${imp.length})`, S.paridade === 1, `data-par="1"`) +
+      chip(`Pares (${par.length})`, S.paridade === 2, `data-par="2"`) + `</div>`;
+    const filtradas = S.paridade === 1 ? imp : S.paridade === 2 ? par : obrigDisp;
+    h += sectionHeader("Obrigatórias disponíveis", `${filtradas.length} disciplinas · ${soma(filtradas, "creditos")} cr`);
+    if (!filtradas.length) h += `<div class="vazio">Nenhuma obrigatória disponível neste filtro.</div>`;
+    else {
+      const grupos = new Map();
+      filtradas.forEach(d => { if (!grupos.has(d.periodo)) grupos.set(d.periodo, []); grupos.get(d.periodo).push(d); });
+      const chaves = [...grupos.keys()].sort((a, b) => a - b);
+      h += `<div class="scroll" style="padding-bottom:16px">` + chaves.map(p =>
+        `<div class="grp">${p}ª fase · ${p % 2 === 1 ? "ímpar" : "par"}</div>` + grupos.get(p).map(discCard).join("")).join("") + `</div>`;
+    }
+  } else {
+    h += sectionHeader("Optativas disponíveis", `${optDisp.length} disciplinas · ${soma(optDisp, "creditos")} cr`);
+    if (!optDisp.length) h += `<div class="vazio">Nenhuma optativa disponível.</div>`;
+    else h += `<div class="scroll" style="padding:6px 0 16px">` +
+      optDisp.slice().sort((a, b) => cmp(a.nome, b.nome)).map(discCard).join("") + `</div>`;
+  }
+  return h + `</div>`;
+}
+
+function progressoHTML(){
+  const crDone = crConcluidos(), hDone = horasObrigConcluidas();
+  const pctCr = crTotal > 0 ? f32(crDone / crTotal) : 0;
+  const pctH = horasTotal > 0 ? f32(hDone / horasTotal) : 0;
+  const opCr = crOptConcluidos(), opH = horasOptConcluidas();
+  const optOk = opCr >= OPT_MIN_CREDITOS && opH >= OPT_MIN_HORAS;
+  const dispOb = OBRIGATORIAS.filter(d => status(d) === "AVAIL").length;
+  const dispOp = OPTATIVAS.filter(d => status(d) === "AVAIL").length;
+  const cart = (t, c) => `<div class="cart"><div class="ct">${esc(t)}</div>${c}</div>`;
+  let porPeriodo = "";
+  for (let n = 1; n <= 10; n++){
+    const discs = disciplinasDoPeriodo(n), f = discs.filter(feita).length;
+    porPeriodo += `<div class="prow"><span class="n mono">${n}ª</span><div class="b">${bar(discs.length ? f / discs.length : 0, "var(--done)")}</div><span class="c mono">${f}/${discs.length}</span></div>`;
+  }
+  return `<div class="col"><div class="scroll"><div class="page">` +
+    cart("Obrigatórias",
+      `<div class="big">${Math.trunc(f32(pctCr * 100))}%</div>` + bar(pctCr, "var(--done)") +
+      `<div class="t14">${crDone} / ${crTotal} créditos</div>` + bar(pctH, "var(--avail)") +
+      `<div class="t14">${hDone}h / ${horasTotal}h  (${Math.trunc(f32(pctH * 100))}%)</div>`) +
+    cart("Optativas" + (optOk ? "  ✓ meta atingida" : ""),
+      bar(opCr / OPT_MIN_CREDITOS, "var(--done)") + `<div class="t14">${opCr} / ${OPT_MIN_CREDITOS} créditos (mínimo)</div>` +
+      bar(opH / OPT_MIN_HORAS, "var(--avail)") + `<div class="t14">${opH}h / ${OPT_MIN_HORAS}h (mínimo)</div>`) +
+    cart("Disponíveis agora",
+      `<div style="display:flex;gap:24px"><div><div class="num">${dispOb}</div><div class="t12 mut">obrigatórias</div></div>` +
+      `<div><div class="num">${dispOp}</div><div class="t12 mut">optativas</div></div></div>`) +
+    cart("Por período", porPeriodo) +
+    `</div></div></div>`;
+}
+
+function ajudaItem(t, x){ return `<div class="aj"><div class="h">${esc(t)}</div><div class="p">${esc(x)}</div></div>`; }
+const leg = (cor, t) => `<div class="leg"><i style="background:${cor}"></i><span>${esc(t)}</span></div>`;
+
+function ajustesHTML(){
+  const cart = (t, c) => `<div class="cart"><div class="ct">${esc(t)}</div>${c}</div>`;
+  return `<div class="col"><div class="scroll"><div class="page">` +
+    cart("Aparência", `<div class="row"><div class="g"><div style="font-size:15px;font-weight:600">Modo claro</div>
+        <div class="t12 mut">Fundo branco com cores reforçadas</div></div>
+        <div class="sw${S.dark ? "" : " on"}" role="switch" aria-checked="${!S.dark}" data-switch></div></div>`) +
+    cart("Legenda",
+      leg("var(--avail)", "Disponível — pré-requisitos cumpridos") + leg("var(--done)", "Concluída") +
+      leg("var(--locked)", "Bloqueada — falta pré-requisito") + leg("var(--focus)", "Disciplina selecionada") +
+      leg("var(--direct)", "Pré-requisito direto") + leg("var(--indir)", "Pré-requisito indireto") +
+      leg("var(--depD)", "Dependente direto") + leg("var(--depI)", "Dependente indireto")) +
+    cart("Como usar",
+      ajudaItem("Círculo à esquerda", "Marca ou desmarca como concluída. Se estiver bloqueada, o app oferece concluir também os pré-requisitos que faltam. Ao desmarcar, as dependentes concluídas também são desmarcadas (com aviso).") +
+      ajudaItem("Tocar no cartão", "Abre os detalhes: pré-requisitos (diretos e indiretos) e dependentes, com ✓ para cumprido e ○ para pendente, separados em Direto e Indireto.") +
+      ajudaItem("Aba Períodos", "Escolha a fase no topo. \"Marcar todas\" conclui o período inteiro. A última opção reúne as optativas, com busca.") +
+      ajudaItem("Aba Disponíveis", "Mostra só o que você pode cursar agora, separado em obrigatórias e optativas. Nas obrigatórias, filtre por fases ímpares ou pares.") +
+      ajudaItem("Pré-requisito em %", "Algumas disciplinas (estágio, projeto final, etc.) exigem um percentual de créditos obrigatórios, que pode ser conferido juntamente na aba de progresso.") +
+      ajudaItem("Navegação nas listas", "Tocar em uma disciplina das listas de pré-requisitos ou dependentes abre a aba dela, com os pré-requisitos e dependentes daquela disciplina.") +
+      ajudaItem("Optativas", `É preciso cumprir ao menos ${OPT_MIN_CREDITOS} créditos e ${OPT_MIN_HORAS}h em optativas.`)) +
+    cart("Dados", `<div class="t12 mut">O progresso fica salvo no próprio aparelho.</div>` +
+      outBtn("Resetar todo o progresso", "data-reset", "block")) +
+    cart("Sobre e avisos",
+      `<div class="t13">Este aplicativo segue o PPC 2022/1. Em caso de dúvidas, confira diretamente no site da PROEG:</div>` +
+      `<div class="link" data-link>${esc(PPC_URL)}</div>` +
+      `<div class="t13">ou diretamente na coordenação do curso.</div>` +
+      `<div class="t13 mut">Este aplicativo não é oficial da UFAM. Foi desenvolvido por um aluno.</div>` +
+      `<div class="t14" style="color:var(--gold);font-weight:700">Criador: GN</div>` +
+      `<div class="t12 mut">Versão ${VERSAO}</div>`) +
+    `</div></div></div>`;
+}
+
+/* ======================================================================
+   MAIN (Main.kt): barra superior, navegação, detalhes, diálogos
+   ====================================================================== */
+const NAV = [["Períodos","▦"],["Disponíveis","●"],["Progresso","◔"],["Ajustes","⚙\uFE0E"]];
+
+function applyTheme(){
+  document.documentElement.dataset.theme = S.dark ? "dark" : "light";
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = S.dark ? "#0C1220" : "#F1F4F9";
+}
+function renderTop(){
+  const pct = crTotal > 0 ? Math.floor(crConcluidos() * 100 / crTotal) : 0;
+  document.getElementById("top").innerHTML =
+    `<div class="badge mono">UFAM · FT</div>
+     <div class="tt"><div class="a">Currículo Interativo</div><div class="b">Engenharia Civil</div></div>
+     <div class="pct mono">${pct}%</div>
+     <div class="themebtn press" role="button" aria-label="Alternar tema" data-theme-toggle>${S.dark ? "☀\uFE0E" : "☾"}</div>`;
+}
+function renderNav(){
+  document.getElementById("nav").innerHTML = NAV.map(([r, g], i) =>
+    `<div class="ni${S.tab === i ? " on" : ""}" role="tab" data-tab="${i}"><div class="pill">${g}</div><div class="lb">${r}</div></div>`).join("");
+}
+function renderContent(resetScroll){
+  const el = document.getElementById("content");
+  const oldScroll = el.querySelector(".scroll"), oldChips = el.querySelector("#chips");
+  const st = oldScroll ? oldScroll.scrollTop : 0, sx = oldChips ? oldChips.scrollLeft : 0;
+  el.innerHTML = [periodosHTML, disponiveisHTML, progressoHTML, ajustesHTML][S.tab]();
+  const ns = el.querySelector(".scroll"), nc = el.querySelector("#chips");
+  if (ns && !resetScroll) ns.scrollTop = st;
+  if (nc) nc.scrollLeft = sx;
+}
+
+/* ---- Detalhes da disciplina (bottom sheet) ---- */
+function linhaDisc(d, cor){
+  return `<div class="ld press" role="button" data-open="${d.id}" style="color:${cor}"><span class="ck mono">${feita(d) ? "✓" : "○"}</span><span>${esc(d.nome)} (${d.id})</span></div>`;
+}
+function sheetHTML(d){
+  const st = status(d), pre = prereqsDepth(d.id), dep = dependentsDepth(d.id), pct = PREREQ_PCT[d.id] || 0;
+  const rotulo = {DONE: "✓ Concluída", AVAIL: "● Disponível", LOCKED: "○ Bloqueada"}[st];
+  const lista = (m, f) => [...m.entries()].filter(([, v]) => f(v)).map(([k, v]) => [byId[k], v]).filter(([x]) => x);
+  const preDir = lista(pre, v => v === 1).map(x => x[0]);
+  const preInd = lista(pre, v => v > 1).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  const depDir = lista(dep, v => v === 1).map(x => x[0]);
+  const depInd = lista(dep, v => v > 1).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  const tit = (t, c) => `<div class="tit" style="color:${c}">${t}<i style="background:${c}"></i></div>`;
+  const sub = (t, c) => `<div class="sub" style="color:${c}">${t}</div>`;
+  let h = `<div class="s-nome">${esc(d.nome)}</div>
+    <div class="s-meta">${d.id} · ${d.creditos} cr · ${d.horas}h${d.periodo > 0 ? ` · ${d.periodo}ª fase` : " · optativa"}</div>
+    <div class="s-st" style="color:${COR[st]}">${rotulo}</div>
+    <div class="s-act">${st === "DONE" ? outBtn("Desmarcar conclusão", `data-toggle="${d.id}"`) : goldBtn("Marcar como concluída", `data-toggle="${d.id}"`)}</div>`;
+  h += tit("▲ Pré-requisitos", "var(--direct)");
+  if (!preDir.length && !preInd.length && pct === 0) h += `<div class="lv">Nenhum requisito adicional</div>`;
+  if (preDir.length || pct > 0){
+    h += sub("Direto", "var(--direct)");
+    if (pct > 0){
+      const ok = crTotal > 0 && crConcluidos() / crTotal >= pct;
+      h += `<div class="lt" style="color:var(--indir)">${ok ? "✓" : "○"}  Necessário ${Math.trunc(pct * 100)}% dos créditos obrigatórios</div>`;
+    }
+    h += preDir.map(x => linhaDisc(x, "var(--direct)")).join("");
+  }
+  if (preInd.length) h += sub("Indireto", "var(--indir)") + preInd.map(x => linhaDisc(x, "var(--indir)")).join("");
+  h += tit("▼ Dependentes", "var(--depD)");
+  if (!depDir.length && !depInd.length) h += `<div class="lv">Nenhuma disciplina depende desta</div>`;
+  if (depDir.length) h += sub("Direto", "var(--depD)") + depDir.map(x => linhaDisc(x, "var(--depD)")).join("");
+  if (depInd.length) h += sub("Indireto", "var(--depI)") + depInd.map(x => linhaDisc(x, "var(--depI)")).join("");
+  return h;
+}
+
+let sheetId = null, sheetClosing = false;
+function renderSheet(navegou){
+  const root = document.getElementById("sheetRoot");
+  const d = S.detalheId && byId[S.detalheId];
+  if (!d){
+    if (sheetId && !sheetClosing) fecharSheetAnimado();
+    return;
+  }
+  if (!sheetId || sheetClosing){
+    sheetClosing = false;
+    root.innerHTML = `<div class="scrim" data-sheet-close></div><div class="sheet" id="sheet">
+      <div class="hz" id="hz"><i></i></div><div class="sbody" id="sbody"></div></div>`;
+    document.getElementById("sbody").innerHTML = sheetHTML(d);
+    sheetId = d.id;
+    prepararDrag();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const a = root.querySelector(".scrim"), b = root.querySelector(".sheet");
+      if (a) a.classList.add("on"); if (b) b.classList.add("on");
+    }));
+  } else {
+    const body = document.getElementById("sbody"), st = body.scrollTop;
+    body.innerHTML = sheetHTML(d);
+    body.scrollTop = navegou && sheetId !== d.id ? 0 : st;
+    sheetId = d.id;
+  }
+}
+function fecharSheetAnimado(){
+  const root = document.getElementById("sheetRoot");
+  const a = root.querySelector(".scrim"), b = root.querySelector(".sheet");
+  if (!b){ sheetId = null; return; }
+  sheetClosing = true;
+  a && a.classList.remove("on"); b.style.transform = ""; b.classList.remove("on");
+  setTimeout(() => { if (sheetClosing){ root.innerHTML = ""; sheetId = null; sheetClosing = false; } }, 260);
+}
+function fecharDetalhe(){ S.detalheId = null; fecharSheetAnimado(); }
+
+/* arrastar a alça para baixo fecha o painel, como no ModalBottomSheet */
+function prepararDrag(){
+  const hz = document.getElementById("hz"), sh = document.getElementById("sheet");
+  let y0 = null, dy = 0;
+  hz.addEventListener("touchstart", e => { y0 = e.touches[0].clientY; dy = 0; sh.classList.add("drag"); }, {passive: true});
+  hz.addEventListener("touchmove", e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    sh.style.transform = `translateY(${dy}px)`;
+  }, {passive: true});
+  const fim = () => {
+    if (y0 === null) return;
+    y0 = null; sh.classList.remove("drag");
+    if (dy > 90) fecharDetalhe(); else sh.style.transform = "";
+  };
+  hz.addEventListener("touchend", fim); hz.addEventListener("touchcancel", fim);
+}
+
+/* ---- Diálogos de confirmação ---- */
+let dlgSig = "";
+function renderDialogs(){
+  const root = document.getElementById("dlgRoot");
+  let sig = "", html = "";
+  const p = S.pendente;
+  if (p){
+    const desm = p.tipo === "DESMARCAR";
+    const titulo = desm ? "Desmarcar disciplina?" : "Disciplina bloqueada";
+    const texto = desm
+      ? `Estas disciplinas concluídas dependem de “${p.disc.nome}” e também serão desmarcadas:\n\n` + p.nomes.map(n => "• " + n).join("\n")
+      : `Para concluir “${p.disc.nome}”, os pré-requisitos abaixo também serão marcados como concluídos:\n\n` + p.nomes.map(n => "• " + n).join("\n");
+    sig = "p:" + p.disc.id + p.tipo;
+    html = `<div class="dscrim" data-dlg-cancel><div class="dlg" role="alertdialog">
+      <div class="dt">${esc(titulo)}</div><div class="dx">${esc(texto)}</div>
+      <div class="da"><div class="tbtn" style="color:var(--muted)" data-pend-cancel>Cancelar</div>
+      <div class="tbtn" style="color:var(--gold)" data-pend-ok>Confirmar</div></div></div></div>`;
+  } else if (S.confirmarReset){
+    sig = "reset";
+    html = `<div class="dscrim" data-dlg-cancel><div class="dlg" role="alertdialog">
+      <div class="dt">Resetar progresso?</div>
+      <div class="dx">Todo o progresso salvo será apagado e o currículo volta ao zero.</div>
+      <div class="da"><div class="tbtn" style="color:var(--muted)" data-reset-cancel>Cancelar</div>
+      <div class="tbtn" style="color:var(--direct)" data-reset-ok>Resetar</div></div></div></div>`;
+  }
+  if (sig !== dlgSig){ root.innerHTML = html; dlgSig = sig; }
+}
+
+/* ---- ciclo de atualização ---- */
+function update(opts = {}){
+  applyTheme(); renderTop(); renderNav();
+  renderContent(!!opts.reset);
+  renderSheet(!!opts.navegou);
+  renderDialogs();
+}
+
+/* ---- eventos (um único listener delegado) ---- */
+document.addEventListener("click", e => {
+  const t = e.target, q = s => t.closest(s);
+  let el;
+  if ((el = q("[data-pend-ok]"))) { confirmarPendente(); return update(); }
+  if ((el = q("[data-pend-cancel]"))) { S.pendente = null; return update(); }
+  if ((el = q("[data-reset-ok]"))) { resetar(); S.confirmarReset = false; return update(); }
+  if ((el = q("[data-reset-cancel]"))) { S.confirmarReset = false; return update(); }
+  if (t.classList.contains("dscrim")) { S.pendente = null; S.confirmarReset = false; return update(); }
+  if (q(".dlg")) return;
+  if ((el = q("[data-toggle]"))) { onToggle(byId[el.dataset.toggle]); return update(); }
+  if ((el = q("[data-open]"))) { S.detalheId = el.dataset.open; return update({navegou: true}); }
+  if (q("[data-sheet-close]")) { fecharDetalhe(); return; }
+  if ((el = q("[data-tab]"))) { S.tab = +el.dataset.tab; return update({reset: true}); }
+  if ((el = q("[data-sel]"))) { S.sel = +el.dataset.sel; return update({reset: true}); }
+  if ((el = q("[data-tipo]"))) { S.tipo = +el.dataset.tipo; return update({reset: true}); }
+  if ((el = q("[data-par]"))) { S.paridade = +el.dataset.par; return update({reset: true}); }
+  if ((el = q("[data-marcar]"))) { marcarPeriodo(+el.dataset.marcar); return update(); }
+  if (q("[data-theme-toggle]")) { setDark(!S.dark); return update(); }
+  if (q("[data-switch]")) { setDark(!S.dark); return update(); }
+  if (q("[data-reset]")) { S.confirmarReset = true; return update(); }
+  if (q("[data-link]")) { window.open(PPC_URL, "_blank", "noopener"); return; }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "busca"){
+    S.busca = e.target.value;
+    const l = document.getElementById("optlist");
+    if (l) l.innerHTML = listaOptativas();
+  }
+});
+/* impede o "puxar para recarregar"/zoom por gesto fora das listas no iOS */
+document.addEventListener("gesturestart", e => e.preventDefault());
+
+update();
+
+/* ---- PWA: funcionar offline + pedir armazenamento persistente ---- */
+if ("serviceWorker" in navigator){
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+</script>
+</body>
+</html>
